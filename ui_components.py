@@ -245,6 +245,14 @@ def render_smart_formula_input(
     """Render a debounced formula editor with repair feedback and fallback."""
     if beginner_mode is None:
         beginner_mode = st.session_state.get("beginner_mode", True)
+
+    pending_handwriting_key = f"{key}_pending_handwriting_value"
+    if pending_handwriting_key in st.session_state:
+        _remember_undo(key, _get_value(key, default))
+        _set_value(key, st.session_state.pop(pending_handwriting_key))
+        st.session_state.pop(f"{key}_repair_notice", None)
+        st.session_state.pop(f"{key}_last_auto_source", None)
+
     if key not in st.session_state:
         st.session_state[key] = {"value": default} if SMART_FORMULA_COMPONENT else default
 

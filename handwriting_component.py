@@ -588,6 +588,12 @@ def _set_formula_value(key: str, value: str) -> None:
     st.session_state.pop(f"{key}_last_auto_source", None)
 
 
+def _queue_formula_value(key: str, value: str) -> None:
+    st.session_state[f"{key}_pending_handwriting_value"] = value
+    st.session_state.pop(f"{key}_repair_notice", None)
+    st.session_state.pop(f"{key}_last_auto_source", None)
+
+
 def render_handwriting_input(
     key: str,
     context: str,
@@ -675,7 +681,7 @@ def render_handwriting_input(
         if isinstance(previous, Mapping):
             previous = previous.get("value", "")
         st.session_state[f"{target_key}_handwriting_undo"] = str(previous)
-        _set_formula_value(target_key, result.math_input)
+        _queue_formula_value(target_key, result.math_input)
         st.success("公式已放入输入框。")
         st.rerun()
     if discard_col.button(
