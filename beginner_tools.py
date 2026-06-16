@@ -32,6 +32,7 @@ class ToolDefinition:
 
 
 TOOL_SEARCH_CATALOG: tuple[ToolDefinition, ...] = (
+    ToolDefinition("📚 微积分", "手写或拍照计算公式", ("手写算式", "拍照识别", "公式识别", "手写公式"), "x^2+1", "math_expr"),
     ToolDefinition("📚 微积分", "求导与积分", ("求导", "导数", "微分", "积分", "定积分"), "x^3-3*x", "math_expr"),
     ToolDefinition("🔍 解方程", "解方程", ("方程", "二元方程", "未知数", "解x"), "x+y=3\nx-y=1", "eq_expr"),
     ToolDefinition("➕ 级数", "级数求和", ("级数", "数列", "求和", "西格玛"), "n^2", "sum_expr"),
@@ -40,6 +41,9 @@ TOOL_SEARCH_CATALOG: tuple[ToolDefinition, ...] = (
     ToolDefinition("🔁 单位换算", "单位换算", ("公里转英里", "单位", "换算", "温度", "速度", "英里")),
     ToolDefinition("🧪 物理工具箱", "物理工具箱", ("算电费", "欧姆定律", "电路", "速度", "功率", "热量", "压强")),
     ToolDefinition("🧰 新手实用工具", "分数、百分比和几何", ("分数", "通分", "百分比", "二次方程", "面积", "体积", "几何", "科学计数法", "常数", "日期差")),
+    ToolDefinition("📐 中学数学应用", "不等式、多项式和坐标几何", ("解不等式", "不等式", "因式分解", "多项式除法", "三角形", "两点距离", "直线方程", "圆方程")),
+    ToolDefinition("💰 生活金融", "利息、贷款和账单分摊", ("算房贷", "贷款月供", "复利", "单利", "折扣", "税费", "小费", "AA分摊")),
+    ToolDefinition("💻 程序员", "位运算、补码和 Unicode", ("补码", "位运算", "溢出", "ASCII", "Unicode", "二进制", "十六进制")),
 )
 
 

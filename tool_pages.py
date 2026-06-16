@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from datetime import date
 from statistics import NormalDist
 
 import matplotlib.pyplot as plt
@@ -11,6 +12,33 @@ import numpy as np
 import streamlit as st
 import sympy as sp
 
+from advanced_tools import (
+    bitwise_operation,
+    checkout_total,
+    circle_from_three_points,
+    compound_interest,
+    coordinate_line,
+    integer_representation,
+    loan_payment,
+    polynomial_analysis,
+    simple_interest,
+    solve_inequality,
+    solve_triangle_asa,
+    solve_triangle_sas,
+    solve_triangle_sss,
+    unicode_details,
+)
+from beginner_tools import (
+    MATH_CONSTANTS,
+    common_denominator,
+    date_difference,
+    geometry_value,
+    parse_fraction,
+    percentage_change,
+    percentage_value,
+    scientific_notation,
+    solve_quadratic,
+)
 from calculator_core import (
     InputParseError,
     parse_math_expr,
@@ -40,8 +68,14 @@ def _style_plot(dark_mode: bool):
     plt.style.use("dark_background" if dark_mode else "default")
 
 
+def _beginner_intro(message: str) -> None:
+    if st.session_state.get("beginner_mode", True):
+        st.info(message, icon="🧭")
+
+
 def render_function_analysis(dark_mode: bool) -> None:
     st.markdown("### 📈 函数分析实验室")
+    _beginner_intro("输入一个关于 x 的函数，可以一次看到图像、导数、零点、驻点和指定位置的切线。")
     expression_text = render_formula_input(
         "函数 f(x)",
         key="function_analysis_expr",
@@ -133,6 +167,7 @@ def _parse_number_list(text: str) -> np.ndarray:
 
 def render_statistics_probability(dark_mode: bool) -> None:
     st.markdown("### 📊 统计与概率")
+    _beginner_intro("先选择任务，再按示例输入数据。数据之间可以使用空格、英文逗号或中文逗号。")
     mode = st.selectbox("选择工具", ["描述统计", "线性回归", "排列组合", "二项分布", "正态分布"])
 
     if mode == "描述统计":
@@ -232,6 +267,7 @@ def _parse_complex(text: str) -> complex:
 
 def render_complex_calculator(dark_mode: bool) -> None:
     st.markdown("### 🌀 复数计算")
+    _beginner_intro("复数可以写成 3+4i。这里能完成四则运算、求模、辐角、共轭和复数根。")
     c1, c2 = st.columns(2)
     a_text = c1.text_input("复数 A", "3+4i")
     b_text = c2.text_input("复数 B", "1-2i")
@@ -288,6 +324,7 @@ def render_complex_calculator(dark_mode: bool) -> None:
 
 def render_unit_converter() -> None:
     st.markdown("### 🔁 单位换算")
+    _beginner_intro("选择物理量、原单位和目标单位，结果会自动按统一的国际单位换算。")
     category = st.selectbox("物理量", tuple(UNIT_CATEGORIES))
     units = unit_names(category)
     c1, c2, c3 = st.columns([2, 1, 1])
@@ -304,6 +341,7 @@ def render_unit_converter() -> None:
 
 def render_physics_toolbox(dark_mode: bool) -> None:
     st.markdown("### 🧪 实用物理工具箱")
+    _beginner_intro("先选物理分类和公式，再输入带单位的已知量。计算器会展示公式代入步骤。")
     category = st.selectbox("物理分类", categories(), key="physics_tool_category")
     tools = tools_for_category(category)
     tool = st.selectbox("计算工具", tools, format_func=lambda item: item.name, key="physics_tool")
@@ -383,4 +421,467 @@ def render_physics_toolbox(dark_mode: bool) -> None:
                 "；".join(result_strings),
             )
         except (PhysicsCalculationError, InputParseError, ValueError, ZeroDivisionError) as error:
+            st.error(str(error))
+
+
+def render_beginner_toolkit() -> None:
+    st.markdown("### 🧰 新手实用工具")
+    _beginner_intro("这里集中放置生活计算和中学数学工具。选择任务后，只需填写当前出现的输入框。")
+    tool = st.selectbox(
+        "我想计算",
+        (
+            "分数化简与通分",
+            "比例与百分比",
+            "二次方程",
+            "平面与立体几何",
+            "科学计数法",
+            "常数查询",
+            "日期时间差",
+        ),
+        key="beginner_tool_choice",
+    )
+
+    if tool == "分数化简与通分":
+        operation = st.radio("选择操作", ("化简一个分数", "多个分数通分"), horizontal=True)
+        if operation == "化简一个分数":
+            text = st.text_input("分数", "18/24", help="可以使用中文或英文斜杠输入。")
+            if st.button("化简分数", key="simplify_fraction"):
+                try:
+                    result = parse_fraction(text)
+                    st.success(f"最简分数：{result.numerator}/{result.denominator}")
+                    st.latex(
+                        rf"{text}=\frac{{{result.numerator}}}{{{result.denominator}}}"
+                    )
+                    add_calculation_history("分数化简", text, str(result))
+                except InputParseError as error:
+                    st.error(str(error))
+        else:
+            text = st.text_input("输入多个分数", "1/2，2/3，5/6")
+            if st.button("开始通分", key="common_denominator"):
+                try:
+                    fractions, denominator, numerators = common_denominator(text)
+                    converted = [
+                        f"{numerator}/{denominator}" for numerator in numerators
+                    ]
+                    st.success("通分结果：" + "，".join(converted))
+                    st.write("原分数：", "，".join(str(item) for item in fractions))
+                    add_calculation_history("分数通分", text, "，".join(converted))
+                except InputParseError as error:
+                    st.error(str(error))
+
+    elif tool == "比例与百分比":
+        operation = st.radio(
+            "选择问题",
+            ("求一个数的百分比", "计算增长或下降百分比"),
+            horizontal=True,
+        )
+        first, second = st.columns(2)
+        if operation == "求一个数的百分比":
+            base = first.number_input("原数值", value=200.0)
+            percent = second.number_input("百分比 (%)", value=15.0)
+            result = percentage_value(base, percent)
+            st.metric("结果", f"{result:.10g}")
+            st.caption(f"{base:g} × {percent:g}% = {result:g}")
+        else:
+            original = first.number_input("原数值", value=80.0)
+            current = second.number_input("新数值", value=100.0)
+            try:
+                change = percentage_change(original, current)
+                direction = "增长" if change >= 0 else "下降"
+                st.metric(f"{direction}百分比", f"{abs(change):.6g}%")
+            except InputParseError as error:
+                st.error(str(error))
+
+    elif tool == "二次方程":
+        _beginner_intro("对应方程 ax²+bx+c=0。先计算判别式 Δ=b²-4ac，再代入求根公式。")
+        col_a, col_b, col_c = st.columns(3)
+        a = col_a.number_input("a", value=1.0)
+        b = col_b.number_input("b", value=-5.0)
+        c = col_c.number_input("c", value=6.0)
+        if st.button("求解二次方程", key="solve_quadratic"):
+            try:
+                discriminant, roots = solve_quadratic(a, b, c)
+                st.latex(rf"{a:g}x^2+({b:g})x+({c:g})=0")
+                st.latex(rf"\Delta=b^2-4ac={sp.latex(discriminant)}")
+                st.latex(
+                    rf"x=\frac{{-b\pm\sqrt{{\Delta}}}}{{2a}}"
+                    rf"\Rightarrow x_1={sp.latex(roots[0])},\ x_2={sp.latex(roots[1])}"
+                )
+                add_calculation_history(
+                    "二次方程",
+                    f"{a}x²+{b}x+{c}=0",
+                    str(roots),
+                )
+            except InputParseError as error:
+                st.error(str(error))
+
+    elif tool == "平面与立体几何":
+        shape = st.selectbox(
+            "选择图形",
+            ("矩形面积", "三角形面积", "圆面积", "长方体体积", "圆柱体积", "球体积"),
+        )
+        values: dict[str, float] = {}
+        if shape in {"矩形面积", "长方体体积"}:
+            values["length"] = st.number_input("长度 (m)", min_value=0.0, value=5.0)
+            values["width"] = st.number_input("宽度 (m)", min_value=0.0, value=3.0)
+        if shape == "三角形面积":
+            values["base"] = st.number_input("底边 (m)", min_value=0.0, value=5.0)
+        if shape in {"三角形面积", "长方体体积", "圆柱体积"}:
+            values["height"] = st.number_input("高度 (m)", min_value=0.0, value=2.0)
+        if shape in {"圆面积", "圆柱体积", "球体积"}:
+            values["radius"] = st.number_input("半径 (m)", min_value=0.0, value=2.0)
+        label, result, unit = geometry_value(shape, values)
+        st.metric(label, f"{result:.10g} {unit}")
+
+    elif tool == "科学计数法":
+        text = st.text_input("输入数值", "0.0000123")
+        if st.button("转换科学计数法", key="scientific_notation"):
+            try:
+                coefficient, exponent, notation = scientific_notation(text)
+                st.latex(rf"{coefficient:.10g}\times10^{{{exponent}}}")
+                st.code(notation)
+            except InputParseError as error:
+                st.error(str(error))
+
+    elif tool == "常数查询":
+        name = st.selectbox("选择常数", tuple(MATH_CONSTANTS))
+        value, description = MATH_CONSTANTS[name]
+        st.metric(name, f"{sp.N(value, 12)}")
+        st.info(description)
+        st.latex(sp.latex(value))
+
+    else:
+        today = date.today()
+        first, second = st.columns(2)
+        start = first.date_input("开始日期", value=today, key="date_start")
+        end = second.date_input("结束日期", value=today, key="date_end")
+        days, whole_weeks = date_difference(start, end)
+        st.metric("相差天数", f"{abs(days)} 天")
+        st.caption(f"约为 {whole_weeks} 个完整星期；方向：{'之后' if days >= 0 else '之前'}。")
+
+
+def _render_triangle_result(result) -> None:
+    metrics = st.columns(4)
+    metrics[0].metric("边 a", f"{result.a:.8g}")
+    metrics[1].metric("边 b", f"{result.b:.8g}")
+    metrics[2].metric("边 c", f"{result.c:.8g}")
+    metrics[3].metric("面积", f"{result.area:.8g}")
+    st.latex(
+        rf"A={result.angle_a:.6g}^\circ,\quad "
+        rf"B={result.angle_b:.6g}^\circ,\quad "
+        rf"C={result.angle_c:.6g}^\circ"
+    )
+    st.caption(f"周长：{result.perimeter:.8g}")
+
+
+def render_school_math_tools(dark_mode: bool) -> None:
+    st.markdown("### 📐 中学数学应用")
+    _beginner_intro("选择题型后按提示填写。结果会同时给出符号形式、步骤或图形解释。")
+    tool = st.selectbox(
+        "选择工具",
+        ("一元不等式", "多项式工具", "三角形求解", "坐标几何"),
+        key="school_math_mode",
+    )
+
+    if tool == "一元不等式":
+        text = st.text_input(
+            "输入关于 x 的不等式",
+            "2x + 1 <= 5",
+            key="inequality_input",
+            help="支持 <、>、<=、>=，中文的 ≤ 和 ≥ 也可以。",
+        )
+        if st.button("求解并画数轴", key="solve_inequality"):
+            try:
+                relation, solution = solve_inequality(text)
+                st.latex(sp.latex(relation))
+                st.success(f"解集：{solution}")
+                st.latex(sp.latex(solution))
+                _style_plot(dark_mode)
+                fig, ax = plt.subplots(figsize=(8, 1.8))
+                ax.axhline(0, color="gray", linewidth=1)
+                ax.set_yticks([])
+                ax.set_xlabel("x")
+                if isinstance(solution, sp.Interval):
+                    left = -10 if solution.start == -sp.oo else float(solution.start)
+                    right = 10 if solution.end == sp.oo else float(solution.end)
+                    ax.plot([left, right], [0, 0], linewidth=6)
+                    if solution.start != -sp.oo:
+                        ax.scatter(
+                            [left],
+                            [0],
+                            s=70,
+                            facecolors="none" if solution.left_open else None,
+                            edgecolors="C0",
+                            zorder=3,
+                        )
+                    if solution.end != sp.oo:
+                        ax.scatter(
+                            [right],
+                            [0],
+                            s=70,
+                            facecolors="none" if solution.right_open else None,
+                            edgecolors="C0",
+                            zorder=3,
+                        )
+                    span = max(2, right - left)
+                    ax.set_xlim(left - span * .15, right + span * .15)
+                else:
+                    ax.text(.5, .6, str(solution), ha="center", transform=ax.transAxes)
+                    ax.set_xlim(-5, 5)
+                st.pyplot(fig)
+                plt.close(fig)
+                add_calculation_history("一元不等式", text, str(solution))
+            except Exception as error:
+                st.error(user_error_message(error, "不等式求解失败，请检查变量和不等号。"))
+
+    elif tool == "多项式工具":
+        expression = render_formula_input(
+            "多项式",
+            key="polynomial_expression",
+            default="x^3 - x",
+            allowed_symbols={"x": X},
+            examples=("x^3-x", "x^2-5*x+6", "2*x^3+3*x^2-x-1"),
+            extra_tokens=(("x", "x"),),
+        )
+        divisor = st.text_input("除式（可留空）", "x-1", key="polynomial_divisor")
+        if st.button("展开、因式分解并做除法", key="analyze_polynomial"):
+            try:
+                result = polynomial_analysis(expression, divisor=divisor)
+                st.write("展开式")
+                st.latex(sp.latex(result["expanded"]))
+                st.write("因式分解")
+                st.latex(sp.latex(result["factored"]))
+                if "quotient" in result:
+                    st.latex(
+                        rf"\text{{商}}={sp.latex(result['quotient'])},\quad"
+                        rf"\text{{余数}}={sp.latex(result['remainder'])}"
+                    )
+                add_calculation_history("多项式", expression, str(result["factored"]))
+            except Exception as error:
+                st.error(user_error_message(error, "多项式计算失败。"))
+
+    elif tool == "三角形求解":
+        mode = st.radio(
+            "已知条件",
+            ("三边 SSS", "两边及夹角 SAS", "两角及夹边 ASA"),
+            horizontal=True,
+        )
+        try:
+            if mode == "三边 SSS":
+                c1, c2, c3 = st.columns(3)
+                a = c1.number_input("边 a", min_value=0.0, value=3.0)
+                b = c2.number_input("边 b", min_value=0.0, value=4.0)
+                c = c3.number_input("边 c", min_value=0.0, value=5.0)
+                result = solve_triangle_sss(a, b, c)
+            elif mode == "两边及夹角 SAS":
+                c1, c2, c3 = st.columns(3)
+                a = c1.number_input("边 a", min_value=0.0, value=3.0, key="sas_a")
+                b = c2.number_input("边 b", min_value=0.0, value=4.0, key="sas_b")
+                angle = c3.number_input("夹角 C (°)", value=90.0)
+                result = solve_triangle_sas(a, b, angle)
+            else:
+                c1, c2, c3 = st.columns(3)
+                angle_a = c1.number_input("角 A (°)", value=30.0)
+                angle_b = c2.number_input("角 B (°)", value=60.0)
+                side_c = c3.number_input("夹边 c", min_value=0.0, value=10.0)
+                result = solve_triangle_asa(angle_a, angle_b, side_c)
+            _render_triangle_result(result)
+        except InputParseError as error:
+            st.error(str(error))
+
+    else:
+        mode = st.radio("选择任务", ("两点距离与直线", "三点确定圆"), horizontal=True)
+        if mode == "两点距离与直线":
+            c1, c2, c3, c4 = st.columns(4)
+            x1 = c1.number_input("x₁", value=0.0)
+            y1 = c2.number_input("y₁", value=0.0)
+            x2 = c3.number_input("x₂", value=3.0)
+            y2 = c4.number_input("y₂", value=4.0)
+            try:
+                line = coordinate_line(x1, y1, x2, y2)
+                st.metric("两点距离", f"{line['distance']:.10g}")
+                st.write(f"中点：{line['midpoint']}")
+                st.latex(
+                    rf"{line['a']:.8g}x+({line['b']:.8g})y+({line['c']:.8g})=0"
+                )
+                st.caption("斜率：" + ("不存在（竖直线）" if line["slope"] is None else f"{line['slope']:.8g}"))
+            except InputParseError as error:
+                st.error(str(error))
+        else:
+            columns = st.columns(6)
+            values = [
+                columns[0].number_input("x₁", value=1.0, key="circle_x1"),
+                columns[1].number_input("y₁", value=0.0, key="circle_y1"),
+                columns[2].number_input("x₂", value=0.0, key="circle_x2"),
+                columns[3].number_input("y₂", value=1.0, key="circle_y2"),
+                columns[4].number_input("x₃", value=-1.0, key="circle_x3"),
+                columns[5].number_input("y₃", value=0.0, key="circle_y3"),
+            ]
+            try:
+                h, k, radius = circle_from_three_points(
+                    (values[0], values[1]),
+                    (values[2], values[3]),
+                    (values[4], values[5]),
+                )
+                st.latex(
+                    rf"(x-({h:.8g}))^2+(y-({k:.8g}))^2={radius**2:.8g}"
+                )
+                st.caption(f"圆心：({h:.8g}, {k:.8g})，半径：{radius:.8g}")
+            except InputParseError as error:
+                st.error(str(error))
+
+
+def render_finance_tools() -> None:
+    st.markdown("### 💰 生活金融计算")
+    _beginner_intro("利率统一按年利率百分数填写，例如 4.2 表示 4.2%。结果仅供估算。")
+    tool = st.selectbox(
+        "选择工具",
+        ("单利与复利", "贷款月供", "折扣税费与分摊"),
+        key="finance_mode",
+    )
+
+    if tool == "单利与复利":
+        c1, c2, c3 = st.columns(3)
+        principal = c1.number_input("本金", min_value=0.0, value=10000.0)
+        rate = c2.number_input("年利率 (%)", min_value=0.0, value=3.0)
+        years = c3.number_input("年数", min_value=0.0, value=5.0)
+        frequency = st.selectbox(
+            "复利频率",
+            (1, 2, 4, 12, 365),
+            format_func=lambda value: {
+                1: "每年",
+                2: "每半年",
+                4: "每季度",
+                12: "每月",
+                365: "每天",
+            }[value],
+        )
+        simple_gain, simple_total = simple_interest(principal, rate, years)
+        compound_gain, compound_total = compound_interest(
+            principal,
+            rate,
+            years,
+            frequency,
+        )
+        metrics = st.columns(4)
+        metrics[0].metric("单利利息", f"{simple_gain:,.2f}")
+        metrics[1].metric("单利本息", f"{simple_total:,.2f}")
+        metrics[2].metric("复利收益", f"{compound_gain:,.2f}")
+        metrics[3].metric("复利本息", f"{compound_total:,.2f}")
+        st.latex(r"A=P(1+\frac{r}{n})^{nt}")
+
+    elif tool == "贷款月供":
+        c1, c2, c3 = st.columns(3)
+        principal = c1.number_input("贷款金额", min_value=1.0, value=500000.0)
+        rate = c2.number_input("年利率 (%)", min_value=0.0, value=4.2)
+        years = c3.number_input("贷款年数", min_value=0.1, value=20.0)
+        try:
+            result = loan_payment(principal, rate, years)
+            metrics = st.columns(3)
+            metrics[0].metric("每月还款", f"{result.monthly_payment:,.2f}")
+            metrics[1].metric("总还款", f"{result.total_payment:,.2f}")
+            metrics[2].metric("总利息", f"{result.total_interest:,.2f}")
+            with st.expander("查看前 12 个月还款表"):
+                rows = [
+                    {
+                        "月份": month,
+                        "偿还本金": round(principal_paid, 2),
+                        "支付利息": round(interest, 2),
+                        "剩余本金": round(balance, 2),
+                    }
+                    for month, principal_paid, interest, balance in result.schedule[:12]
+                ]
+                st.dataframe(rows, use_container_width=True, hide_index=True)
+        except InputParseError as error:
+            st.error(str(error))
+
+    else:
+        c1, c2, c3 = st.columns(3)
+        subtotal = c1.number_input("原价或账单金额", min_value=0.0, value=300.0)
+        discount = c2.number_input("折扣 (%)", min_value=0.0, max_value=100.0, value=10.0)
+        tax = c3.number_input("税率 (%)", min_value=0.0, value=5.0)
+        c4, c5 = st.columns(2)
+        tip = c4.number_input("小费 (%)", min_value=0.0, value=0.0)
+        people = c5.number_input("分摊人数", min_value=1, value=2, step=1)
+        result = checkout_total(
+            subtotal,
+            discount_percent=discount,
+            tax_percent=tax,
+            tip_percent=tip,
+            people=people,
+        )
+        metrics = st.columns(4)
+        metrics[0].metric("折后金额", f"{result['discounted']:,.2f}")
+        metrics[1].metric("税费", f"{result['tax']:,.2f}")
+        metrics[2].metric("总计", f"{result['total']:,.2f}")
+        metrics[3].metric("每人", f"{result['per_person']:,.2f}")
+
+
+def render_programmer_tools() -> None:
+    st.markdown("### 💻 程序员计算工具")
+    _beginner_intro("整数可直接输入十进制算式；补码工具会明确显示位宽和溢出结果。")
+    tool = st.selectbox(
+        "选择工具",
+        ("进制转换", "位运算", "补码与溢出", "ASCII / Unicode"),
+        key="programmer_mode",
+    )
+
+    if tool == "进制转换":
+        text = st.text_input("整数或算式", "2^8-1", key="programmer_integer")
+        try:
+            value_expr = parse_math_expr(text, {}, numeric_only=True)
+            if not value_expr.is_integer:
+                raise InputParseError("请输入结果为整数的算式。")
+            value = int(value_expr)
+            columns = st.columns(4)
+            columns[0].metric("十进制", str(value))
+            columns[1].metric("二进制", bin(value))
+            columns[2].metric("八进制", oct(value))
+            columns[3].metric("十六进制", hex(value))
+        except Exception as error:
+            st.error(user_error_message(error, "无法转换该输入。"))
+
+    elif tool == "位运算":
+        c1, c2, c3 = st.columns(3)
+        left = c1.number_input("左操作数", value=12, step=1)
+        right = c2.number_input("右操作数 / 移位数", value=10, step=1)
+        operation = c3.selectbox("运算", ("AND", "OR", "XOR", "左移", "右移"))
+        try:
+            result = bitwise_operation(int(left), int(right), operation)
+            st.metric("结果", str(result))
+            st.code(
+                f"{int(left):b}\n{int(right):b}\n= {result:b}",
+                language="text",
+            )
+        except InputParseError as error:
+            st.error(str(error))
+
+    elif tool == "补码与溢出":
+        c1, c2 = st.columns(2)
+        value = c1.number_input("整数", value=-1, step=1)
+        bits = c2.selectbox("位宽", (8, 16, 32, 64))
+        result = integer_representation(int(value), bits)
+        if result.overflowed:
+            st.warning(
+                f"{result.original} 超出 {bits} 位有符号整数范围，"
+                f"截断后解释为 {result.signed_value}。"
+            )
+        metrics = st.columns(3)
+        metrics[0].metric("有符号值", str(result.signed_value))
+        metrics[1].metric("无符号值", str(result.unsigned_value))
+        metrics[2].metric("十六进制", "0x" + result.hexadecimal)
+        st.code(" ".join(
+            result.binary[index : index + 8]
+            for index in range(0, len(result.binary), 8)
+        ))
+
+    else:
+        text = st.text_input("输入字符", "A中🙂", key="unicode_query")
+        try:
+            st.dataframe(
+                unicode_details(text),
+                use_container_width=True,
+                hide_index=True,
+            )
+        except InputParseError as error:
             st.error(str(error))
