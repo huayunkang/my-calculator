@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import math
 import re
 from datetime import date
@@ -27,6 +28,43 @@ from advanced_tools import (
     solve_triangle_sas,
     solve_triangle_sss,
     unicode_details,
+)
+from engagement_core import (
+    BADGES,
+    ProgressSnapshot,
+    apply_challenge_result,
+    default_progress,
+    export_progress,
+    generate_challenges,
+    grade_challenge,
+    import_progress,
+)
+from extended_tools import (
+    amount_from_mass,
+    annual_subscription_cost,
+    base64_transform,
+    budget_split,
+    color_convert,
+    compare_unit_prices,
+    conic_analysis,
+    countdown_days,
+    dilution,
+    expressions_equivalent,
+    fuel_cost,
+    gradient,
+    hash_digest,
+    implicit_derivative,
+    installment_cost,
+    json_format,
+    limit_value,
+    mass_fraction,
+    molar_mass,
+    molarity,
+    regex_matches,
+    saving_goal,
+    taylor_series,
+    trig_simplify,
+    url_transform,
 )
 from beginner_tools import (
     MATH_CONSTANTS,
@@ -62,6 +100,8 @@ from units_core import UNIT_CATEGORIES, convert_value, unit_names
 
 
 X = sp.Symbol("x", real=True)
+Y = sp.Symbol("y", real=True)
+Z = sp.Symbol("z", real=True)
 
 
 def _style_plot(dark_mode: bool):
@@ -71,6 +111,106 @@ def _style_plot(dark_mode: bool):
 def _beginner_intro(message: str) -> None:
     if st.session_state.get("beginner_mode", True):
         st.info(message, icon="🧭")
+
+
+def _result_card(title: str, message: str, xp: int = 0, badges: list[str] | None = None) -> None:
+    badge_text = ""
+    if badges:
+        badge_names = "、".join(BADGES[key][0] for key in badges if key in BADGES)
+        badge_text = f"<p><strong>解锁徽章：</strong>{badge_names}</p>"
+    st.markdown(
+        f"""
+        <div style="border:1px solid rgba(128,128,128,.25);border-radius:14px;
+        padding:1rem;margin:.75rem 0;background:rgba(255,255,255,.16);">
+        <h4 style="margin:.1rem 0 .45rem 0;">{title}</h4>
+        <p>{message}</p>
+        <p><strong>本次获得经验：</strong>{xp}</p>
+        {badge_text}
+        <p style="opacity:.8;">下一关推荐：去任务中心继续随机练习，或者把本题载入对应工具复盘。</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _progress_from_state() -> ProgressSnapshot:
+    current = st.session_state.get("challenge_progress")
+    if isinstance(current, ProgressSnapshot):
+        return current
+    if isinstance(current, dict):
+        try:
+            return ProgressSnapshot(**current)
+        except TypeError:
+            pass
+    progress = default_progress()
+    st.session_state.challenge_progress = progress
+    return progress
+
+
+def _save_progress(progress: ProgressSnapshot) -> None:
+    st.session_state.challenge_progress = progress
+
+
+def render_challenge_center() -> None:
+    st.markdown("### 🎮 任务中心")
+    _beginner_intro("挑战只是辅助练习，不会影响计算器结果。进度只在当前会话中保存，想留存就导出 JSON。")
+    progress = _progress_from_state()
+    metrics = st.columns(4)
+    metrics[0].metric("等级", f"Lv.{progress.level}")
+    metrics[1].metric("经验", progress.xp)
+    metrics[2].metric("徽章", len(progress.badges))
+    metrics[3].metric("连续天数", progress.streak_days)
+
+    with st.expander("进度导入 / 导出"):
+        exported = export_progress(progress)
+        st.download_button(
+            "下载进度 JSON",
+            data=exported,
+            file_name="calculator_progress.json",
+            mime="application/json",
+            use_container_width=True,
+        )
+        uploaded = st.file_uploader("上传进度 JSON", type=["json"], key="progress_upload")
+        if uploaded is not None:
+            try:
+                restored = import_progress(uploaded.getvalue().decode("utf-8"))
+                _save_progress(restored)
+                st.success("进度已恢复。")
+                st.rerun()
+            except (UnicodeDecodeError, InputParseError) as error:
+                st.error(str(error))
+
+    badges = [BADGES[key] for key in progress.badges if key in BADGES]
+    if badges:
+        st.write("已解锁徽章")
+        st.write(" · ".join(f"**{name}**（{desc}）" for name, desc in badges))
+    else:
+        st.caption("还没有徽章。完成第一个挑战就会解锁。")
+
+    challenges = generate_challenges()
+    mode = st.radio("挑战模式", ("每日挑战", "随机练习"), horizontal=True)
+    if mode == "随机练习":
+        index = st.number_input("题号", min_value=1, max_value=len(challenges), value=1, step=1) - 1
+        challenge = challenges[int(index)]
+    else:
+        challenge = challenges[date.today().toordinal() % len(challenges)]
+
+    st.info(f"【{challenge.category}】{challenge.prompt}")
+    answer = st.text_input("你的答案", challenge.example, key=f"challenge_answer_{challenge.id}")
+    hint_col, grade_col = st.columns(2)
+    if hint_col.button("查看提示", key=f"challenge_hint_{challenge.id}", use_container_width=True):
+        st.info(challenge.hint or "这题没有额外提示。")
+    if grade_col.button("提交答案", key=f"challenge_submit_{challenge.id}", use_container_width=True, type="primary"):
+        grade = grade_challenge(answer, challenge)
+        if grade.correct:
+            updated, unlocked = apply_challenge_result(progress, challenge, grade)
+            _save_progress(updated)
+            _result_card("挑战完成", grade.message, grade.earned_xp, unlocked)
+        elif grade.status == "skipped":
+            st.warning(grade.message)
+        else:
+            st.error(grade.message)
+    st.caption(f"目标工具：{challenge.target_tool}，标准答案用于本地评分，不会上传。")
 
 
 def render_function_analysis(dark_mode: bool) -> None:
@@ -885,3 +1025,211 @@ def render_programmer_tools() -> None:
             )
         except InputParseError as error:
             st.error(str(error))
+
+
+def render_learning_lab() -> None:
+    st.markdown("### 🧠 学习实验室")
+    _beginner_intro("这里放更偏学习探索的工具：极限、泰勒展开、隐函数求导、偏导和等价判断。")
+    tool = st.selectbox(
+        "选择工具",
+        ("极限", "泰勒展开", "隐函数求导", "偏导 / 梯度", "表达式等价判断", "三角恒等式化简", "圆锥曲线分析"),
+        key="learning_lab_mode",
+    )
+    try:
+        if tool == "极限":
+            expr = render_formula_input("表达式", key="limit_expr", default="sin(x)/x", allowed_symbols={"x": X}, examples=("sin(x)/x", "(1+1/x)^x", "1/x"))
+            c1, c2 = st.columns(2)
+            point = c1.text_input("趋近点", "0")
+            direction = c2.selectbox("方向", ("双侧", "左极限", "右极限"))
+            if st.button("计算极限", key="calc_limit"):
+                result = limit_value(expr, "x", point, direction)
+                st.latex(rf"\lim_{{x\to {point}}} {sp.latex(parse_math_expr(expr, {'x': X}))}={sp.latex(result)}")
+                _result_card("极限完成", f"结果：{sp.sstr(result)}", 5)
+
+        elif tool == "泰勒展开":
+            expr = render_formula_input("函数", key="taylor_expr", default="sin(x)", allowed_symbols={"x": X}, examples=("sin(x)", "exp(x)", "log(1+x)"))
+            c1, c2 = st.columns(2)
+            center = c1.number_input("展开中心", value=0.0)
+            order = c2.number_input("阶数", min_value=0, max_value=12, value=5, step=1)
+            if st.button("展开泰勒式", key="calc_taylor"):
+                result = taylor_series(expr, "x", center, int(order))
+                st.latex(sp.latex(result))
+                _result_card("泰勒展开完成", "可以用它近似函数在展开点附近的取值。", 6)
+
+        elif tool == "隐函数求导":
+            equation = st.text_input("方程 F(x,y)=0", "x^2 + y^2 = 1")
+            if st.button("求 dy/dx", key="calc_implicit"):
+                result = implicit_derivative(equation)
+                st.latex(rf"\frac{{dy}}{{dx}}={sp.latex(result)}")
+                _result_card("隐函数求导完成", f"dy/dx = {sp.sstr(result)}", 6)
+
+        elif tool == "偏导 / 梯度":
+            expr = render_formula_input("函数 f(x,y,z)", key="gradient_expr", default="x^2+y^2+z^2", allowed_symbols={"x": X, "y": Y, "z": Z}, examples=("x^2+y^2", "x*y+z^2", "sin(x*y)"))
+            if st.button("计算梯度", key="calc_gradient"):
+                result = gradient(expr)
+                st.latex(rf"\nabla f=({', '.join(sp.latex(item) for item in result)})")
+                _result_card("梯度计算完成", "梯度方向是函数增长最快的方向。", 6)
+
+        elif tool == "表达式等价判断":
+            c1, c2 = st.columns(2)
+            first = c1.text_input("表达式 A", "sin(x)^2 + cos(x)^2")
+            second = c2.text_input("表达式 B", "1")
+            if st.button("判断是否等价", key="calc_equiv"):
+                st.success("等价" if expressions_equivalent(first, second) else "不等价")
+
+        elif tool == "三角恒等式化简":
+            expr = render_formula_input("三角表达式", key="trig_expr", default="sin(x)^2+cos(x)^2", allowed_symbols={"x": X}, examples=("sin(x)^2+cos(x)^2", "tan(x)*cos(x)", "sin(2*x)"))
+            if st.button("化简三角式", key="calc_trig"):
+                result = trig_simplify(expr)
+                st.latex(sp.latex(result))
+
+        else:
+            st.caption("输入二次曲线一般式：Ax² + Bxy + Cy² + Dx + Ey + F = 0")
+            cols = st.columns(6)
+            values = [
+                cols[0].number_input("A", value=1.0),
+                cols[1].number_input("B", value=0.0),
+                cols[2].number_input("C", value=1.0),
+                cols[3].number_input("D", value=0.0),
+                cols[4].number_input("E", value=0.0),
+                cols[5].number_input("F", value=-1.0),
+            ]
+            result = conic_analysis(*values)
+            st.metric("类型", result["类型"])
+            st.write(result)
+    except Exception as error:
+        st.error(user_error_message(error, "学习工具计算失败，请检查输入。"))
+
+
+def render_life_planner() -> None:
+    st.markdown("### 🗓️ 生活规划工具")
+    _beginner_intro("这些工具用于估算预算、订阅、倒计时、能耗和分期成本，不保存个人数据。")
+    tool = st.selectbox(
+        "选择工具",
+        ("预算分配", "储蓄目标", "订阅年成本", "倒计时 / 日期规划", "油耗电耗", "购物比价", "分期真实成本"),
+        key="life_planner_mode",
+    )
+    try:
+        if tool == "预算分配":
+            c1, c2, c3 = st.columns(3)
+            total = c1.number_input("总预算", min_value=0.0, value=5000.0)
+            wants = c2.number_input("弹性消费 %", min_value=0.0, max_value=100.0, value=30.0)
+            savings = c3.number_input("储蓄 %", min_value=0.0, max_value=100.0, value=20.0)
+            rows = budget_split(total, wants, savings)
+            st.dataframe([item.__dict__ for item in rows], use_container_width=True, hide_index=True)
+
+        elif tool == "储蓄目标":
+            c1, c2, c3 = st.columns(3)
+            target = c1.number_input("目标金额", min_value=0.0, value=20000.0)
+            current = c2.number_input("已有金额", min_value=0.0, value=3000.0)
+            monthly = c3.number_input("每月储蓄", min_value=0.0, value=1500.0)
+            months, final = saving_goal(target, current, monthly)
+            st.metric("预计需要", f"{months} 个月")
+            st.caption(f"到达时约有 {final:.2f}")
+
+        elif tool == "订阅年成本":
+            c1, c2 = st.columns(2)
+            monthly = c1.number_input("月付价格", min_value=0.0, value=18.0)
+            yearly = c2.number_input("年付价格", min_value=0.0, value=168.0)
+            st.write(annual_subscription_cost(monthly, yearly))
+
+        elif tool == "倒计时 / 日期规划":
+            target = st.date_input("目标日期", value=date.today())
+            days = countdown_days(target)
+            st.metric("相差天数", f"{days} 天")
+
+        elif tool == "油耗电耗":
+            c1, c2, c3 = st.columns(3)
+            distance = c1.number_input("距离 km", min_value=0.0, value=120.0)
+            consumption = c2.number_input("每 100km 能耗", min_value=0.0, value=6.5)
+            price = c3.number_input("单价", min_value=0.0, value=8.0)
+            used, cost = fuel_cost(distance, consumption, price)
+            st.metric("消耗", f"{used:.4g}")
+            st.metric("费用", f"{cost:.4g}")
+
+        elif tool == "购物比价":
+            text = st.text_area("每行：名称,总价,数量", "A,29.9,500\nB,18.8,300")
+            if st.button("比较单价", key="compare_prices"):
+                options = []
+                for line in text.splitlines():
+                    name, price, quantity = [part.strip() for part in line.split(",")]
+                    options.append((name, float(price), float(quantity)))
+                st.dataframe(compare_unit_prices(options), use_container_width=True, hide_index=True)
+
+        else:
+            c1, c2, c3 = st.columns(3)
+            price = c1.number_input("商品价格", min_value=0.0, value=6000.0)
+            months = c2.number_input("期数", min_value=1, value=12, step=1)
+            fee = c3.number_input("手续费 %", min_value=0.0, value=3.0)
+            st.write(installment_cost(price, int(months), fee))
+    except Exception as error:
+        st.error(user_error_message(error, "生活规划计算失败，请检查输入。"))
+
+
+def render_programmer_plus() -> None:
+    st.markdown("### 🧩 程序员增强工具")
+    tool = st.selectbox("选择工具", ("Base64", "URL 编码", "哈希摘要", "颜色转换", "JSON 格式化", "正则匹配"), key="programmer_plus_mode")
+    try:
+        if tool == "Base64":
+            mode = st.radio("操作", ("编码", "解码"), horizontal=True)
+            text = st.text_area("文本", "Hello, 世界")
+            st.code(base64_transform(text, mode))
+        elif tool == "URL 编码":
+            mode = st.radio("操作", ("编码", "解码"), horizontal=True, key="url_mode")
+            text = st.text_input("文本", "a=1&关键词=数学")
+            st.code(url_transform(text, mode))
+        elif tool == "哈希摘要":
+            text = st.text_area("文本", "hello")
+            algorithm = st.selectbox("算法", ("md5", "sha1", "sha256", "sha512"))
+            st.code(hash_digest(text, algorithm))
+        elif tool == "颜色转换":
+            color = st.text_input("HEX 或 RGB", "#3366ff")
+            converted = color_convert(color)
+            st.write(converted)
+            st.color_picker("颜色预览", converted["HEX"])
+        elif tool == "JSON 格式化":
+            text = st.text_area("JSON", '{"b":2,"a":1}')
+            if st.button("格式化 JSON", key="format_json"):
+                st.code(json_format(text), language="json")
+        else:
+            pattern = st.text_input("正则", r"\d+")
+            text = st.text_area("待匹配文本", "订单 123，金额 45")
+            st.write(regex_matches(pattern, text))
+    except Exception as error:
+        st.error(user_error_message(error, "程序员增强工具失败，请检查输入。"))
+
+
+def render_chemistry_tools() -> None:
+    st.markdown("### ⚗️ 化学轻工具")
+    _beginner_intro("只做基础公式计算，不提供实验操作或危险化学建议。")
+    tool = st.selectbox("选择工具", ("摩尔质量", "物质的量", "质量分数", "溶液浓度", "稀释计算"), key="chemistry_mode")
+    try:
+        if tool == "摩尔质量":
+            formula = st.text_input("化学式", "H2O")
+            mass = molar_mass(formula)
+            st.metric("摩尔质量", f"{mass:.5g} g/mol")
+        elif tool == "物质的量":
+            c1, c2 = st.columns(2)
+            mass = c1.number_input("质量 g", min_value=0.0, value=18.0)
+            formula = c2.text_input("化学式", "H2O")
+            st.metric("物质的量", f"{amount_from_mass(mass, formula):.6g} mol")
+        elif tool == "质量分数":
+            c1, c2 = st.columns(2)
+            solute = c1.number_input("溶质质量 g", min_value=0.0, value=5.0)
+            solution = c2.number_input("溶液质量 g", min_value=0.0001, value=100.0)
+            st.metric("质量分数", f"{mass_fraction(solute, solution):.6g}%")
+        elif tool == "溶液浓度":
+            c1, c2 = st.columns(2)
+            moles = c1.number_input("物质的量 mol", min_value=0.0, value=0.5)
+            volume = c2.number_input("体积 L", min_value=0.0001, value=1.0)
+            st.metric("浓度", f"{molarity(moles, volume):.6g} mol/L")
+        else:
+            c1, c2, c3 = st.columns(3)
+            c_initial = c1.number_input("C1", min_value=0.0001, value=2.0)
+            c_final = c2.number_input("C2", min_value=0.0001, value=0.5)
+            known_volume = c3.number_input("已知体积", min_value=0.0001, value=1.0)
+            unknown = st.radio("要求", ("求 V1", "求 V2"), horizontal=True)
+            value = dilution(c_initial, None if unknown == "求 V1" else known_volume, c_final, known_volume if unknown == "求 V1" else None)
+            st.metric(unknown, f"{value:.6g}")
+    except Exception as error:
+        st.error(user_error_message(error, "化学轻工具计算失败，请检查输入。"))

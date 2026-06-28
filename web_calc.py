@@ -18,11 +18,16 @@ from calculator_core import (
     user_error_message,
 )
 from tool_pages import (
+    render_challenge_center,
     render_beginner_toolkit,
+    render_chemistry_tools,
     render_complex_calculator,
     render_finance_tools,
     render_function_analysis,
+    render_learning_lab,
+    render_life_planner,
     render_physics_toolbox,
+    render_programmer_plus,
     render_programmer_tools,
     render_school_math_tools,
     render_statistics_probability,
@@ -175,12 +180,17 @@ TOOL_GROUPS = {
         "📊 统计概率",
         "🌀 复数计算",
         "📐 中学数学应用",
+        "🧠 学习实验室",
     ],
     "实用工具": [
+        "🎮 任务中心",
         "🧰 新手实用工具",
+        "🗓️ 生活规划",
         "💰 生活金融",
         "🔁 单位换算",
         "💻 程序员",
+        "🧩 程序员增强",
+        "⚗️ 化学轻工具",
     ],
     "物理工具": ["🧪 物理工具箱", "🌌 高级物理演示"],
 }
@@ -995,8 +1005,17 @@ if selected_tool == "🌀 复数计算":
 if selected_tool == "📐 中学数学应用":
     render_school_math_tools(dark_mode)
 
+if selected_tool == "🧠 学习实验室":
+    render_learning_lab()
+
+if selected_tool == "🎮 任务中心":
+    render_challenge_center()
+
 if selected_tool == "🧰 新手实用工具":
     render_beginner_toolkit()
+
+if selected_tool == "🗓️ 生活规划":
+    render_life_planner()
 
 if selected_tool == "💰 生活金融":
     render_finance_tools()
@@ -1006,6 +1025,12 @@ if selected_tool == "🔁 单位换算":
 
 if selected_tool == "🧪 物理工具箱":
     render_physics_toolbox(dark_mode)
+
+if selected_tool == "🧩 程序员增强":
+    render_programmer_plus()
+
+if selected_tool == "⚗️ 化学轻工具":
+    render_chemistry_tools()
 
 # ==========================================
 # 第十页：物理引擎 (量子与宇宙终极法则 Ultra 版)
